@@ -1,0 +1,577 @@
+html_content = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>2-Player Ludo</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            color: #fff;
+        }
+        
+        /* Top Panel */
+        #topPanel {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 12px 24px;
+            background: rgba(0,0,0,0.4);
+            border-radius: 16px;
+            margin-bottom: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        #turnIndicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .playerDot {
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            border: 3px solid rgba(255,255,255,0.5);
+            box-shadow: 0 0 12px currentColor;
+        }
+        
+        #diceDisplay {
+            width: 50px; height: 50px;
+            background: #fff;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: transform 0.3s;
+        }
+        
+        #diceDisplay.rolling {
+            animation: diceRoll 0.5s ease-in-out;
+        }
+        
+        @keyframes diceRoll {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(90deg) scale(1.2); }
+            50% { transform: rotate(180deg) scale(1); }
+            75% { transform: rotate(270deg) scale(1.2); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        
+        #rollBtn {
+            padding: 10px 24px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(102,126,234,0.4);
+        }
+        
+        #rollBtn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102,126,234,0.6);
+        }
+        
+        #rollBtn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Game Board */
+        #boardContainer {
+            position: relative;
+        }
+        
+        #gameBoard {
+            width: 520px;
+            height: 520px;
+            background: #f5f5f5;
+            border-radius: 16px;
+            position: relative;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            overflow: hidden;
+        }
+        
+        /* Home bases */
+        .homeBase {
+            position: absolute;
+            width: 180px;
+            height: 180px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 15px;
+        }
+        
+        .homeBase.red { background: #ffebee; top: 10px; left: 10px; }
+        .homeBase.green { background: #e8f5e9; top: 10px; right: 10px; }
+        .homeBase.yellow { background: #fffde7; bottom: 10px; right: 10px; }
+        .homeBase.blue { background: #e3f2fd; bottom: 10px; left: 10px; }
+        
+        .homeSlot {
+            width: 60px; height: 60px;
+            background: rgba(255,255,255,0.7);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed rgba(0,0,0,0.15);
+        }
+        
+        /* Center home */
+        .centerHome {
+            position: absolute;
+            width: 80px; height: 80px;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: #fff;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            z-index: 5;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        /* Path cells */
+        .pathCell {
+            position: absolute;
+            width: 32px; height: 32px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            z-index: 2;
+        }
+        
+        .pathCell.safe {
+            background: #e8f5e9;
+            border-color: #4caf50;
+        }
+        
+        .pathCell.redPath { background: #ffcdd2; }
+        .pathCell.greenPath { background: #c8e6c9; }
+        .pathCell.yellowPath { background: #fff9c4; }
+        .pathCell.bluePath { background: #bbdefb; }
+        
+        /* Pieces */
+        .piece {
+            width: 26px; height: 26px;
+            border-radius: 50%;
+            position: absolute;
+            z-index: 10;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: rgba(0,0,0,0.5);
+        }
+        
+        .piece.red { background: red }
+        .piece.green { background: #43a047; }
+        .piece.yellow { background: #fdd835; }
+        .piece.blue { background: #1e88e5; }
+        
+        .piece.highlight {
+            animation: pulse 0.8s ease-in-out infinite;
+            box-shadow: 0 0 20px currentColor, 0 0 40px currentColor;
+            z-index: 20;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+        
+        .piece.moving {
+            z-index: 30;
+            transition: all 0.3s ease-in-out;
+        }
+        
+        /* Win overlay */
+        #winOverlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+        
+        #winOverlay.show { display: flex; }
+        
+        #winMessage {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            padding: 40px 60px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            animation: winPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        
+        @keyframes winPop {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        #winMessage h1 {
+            font-size: 42px;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        #winMessage p {
+            font-size: 20px;
+            margin-bottom: 24px;
+            opacity: 0.9;
+        }
+        
+        #playAgainBtn {
+            padding: 14px 40px;
+            font-size: 18px;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            background: #fff;
+            color: #764ba2;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        #playAgainBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        
+        /* Instructions */
+        #instructions {
+            margin-top: 12px;
+            text-align: center;
+            color: rgba(255,255,255,0.6);
+            font-size: 14px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 560px) {
+            #gameBoard {
+                width: 360px;
+                height: 360px;
+            }
+            .homeBase {
+                width: 120px;
+                height: 120px;
+                padding: 8px;
+                gap: 6px;
+            }
+            .homeSlot {
+                width: 40px;
+                height: 40px;
+            }
+            .pathCell {
+                width: 22px;
+                height: 22px;
+            }
+            .piece {
+                width: 18px;
+                height: 18px;
+                font-size: 9px;
+            }
+            .centerHome {
+                width: 55px;
+                height: 55px;
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="topPanel">
+        <div id="turnIndicator">
+            <div class="playerDot" id="turnDot"></div>
+            <span id="turnText">Red's Turn</span>
+        </div>
+        <div id="diceDisplay">?</div>
+        <button id="rollBtn" onclick="rollDice()">Roll Dice</button>
+    </div>
+    
+    <div id="boardContainer">
+        <div id="gameBoard"></div>
+    </div>
+    
+    <div id="instructions">
+        Roll a 6 to bring a piece out. Click a highlighted piece to move it. Land on opponent to send them home!
+    </div>
+    
+    <div id="winOverlay">
+        <div id="winMessage">
+            <h1 id="winnerText">Red Wins!</h1>
+            <p>All 4 pieces reached home!</p>
+            <button id="playAgainBtn" onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== GAME CONFIG ====================
+        const COLORS = ['red', 'green', 'yellow', 'blue'];
+        const COLOR_NAMES = { red: 'Red', green: 'Green', yellow: 'Yellow', blue: 'Blue' };
+        
+        // 2-player mode: Red vs Green (opposite corners)
+        const PLAYERS = ['red', 'green'];
+        
+        // Board path coordinates (outer track)
+        // Starting from bottom-left going clockwise
+        const PATH = [
+            // Bottom row (left to right, excluding home areas)
+            {x:2,y:8},{x:3,y:8},{x:4,y:8},{x:5,y:8},{x:6,y:8},
+            // Right side going up
+            {x:7,y:8},{x:7,y:7},{x:7,y:6},{x:7,y:5},{x:7,y:4},{x:7,y:3},{x:7,y:2},
+            // Top row (right to left)
+            {x:8,y:2},{x:9,y:2},{x:10,y:2},{x:11,y:2},{x:12,y:2},
+            // Left side going down
+            {x:13,y:2},{x:13,y:3},{x:13,y:4},{x:13,y:5},{x:13,y:6},{x:13,y:7},{x:13,y:8},
+            // Bottom row (right to left)
+            {x:14,y:8},{x:15,y:8},
+            // Continue...
+            {x:15,y:9},{x:15,y:10},{x:15,y:11},{x:15,y:12},{x:15,y:13},
+            // Left going up
+            {x:14,y:13},{x:13,y:13},{x:12,y:13},{x:11,y:13},{x:10,y:13},{x:9,y:13},{x:8,y:13},
+            // Top row (left to right)
+            {x:8,y:14},{x:8,y:15},
+            // Right going down
+            {x:7,y:15},{x:7,y:14},
+            // Back to start area
+            {x:6,y:13},{x:5,y:13},{x:4,y:13},{x:3,y:13},{x:2,y:13},
+            {x:2,y:12},{x:2,y:11},{x:2,y:10},{x:2,y:9}
+        ];
+        
+        // Better path definition using grid coordinates
+        // Grid: 15x15, each cell is the path cell position
+        function generatePath() {
+            const path = [];
+            const size = 15;
+            
+            // Bottom edge (left to right, positions 2-6)
+            for (let x = 2; x <= 6; x++) path.push({x, y: 8});
+            // Right edge going up (positions 7-1)
+            for (let y = 7; y >= 2; y--) path.push({x: 7, y});
+            // Top edge (right to left, positions 8-12)
+            for (let x = 8; x <= 12; x++) path.push({x, y: 2});
+            // Right edge going down
+            for (let y = 3; y <= 8; y++) path.push({x: 13, y});
+            // Bottom edge (right to left, positions 14-15)
+            for (let x = 14; x <= 15; x++) path.push({x, y: 8});
+            // Right side going up
+            for (let y = 9; y <= 13; y++) path.push({x: 15, y});
+            // Top edge (right to left)
+            for (let x = 14; x >= 8; x--) path.push({x, y: 13});
+            // Top going up
+            path.push({x: 8, y: 14});
+            path.push({x: 8, y: 15});
+            // Right going down
+            path.push({x: 7, y: 15});
+            path.push({x: 7, y: 14});
+            // Left going down
+            for (let x = 6; x >= 2; x--) path.push({x, y: 13});
+            // Left edge going down
+            for (let y = 12; y >= 9; y--) path.push({x: 2, y});
+            
+            return path;
+        }
+        
+        const OUTER_PATH = generatePath();
+        
+        // Starting positions on path for each color
+        const START_POSITIONS = {
+            red: 0,      // Bottom left
+            green: 13,   // Top right  
+            yellow: 26,  // Bottom right
+            blue: 39     // Top left
+        };
+        
+        // Home paths (inner paths leading to center)
+        const HOME_PATHS = {
+            red: [
+                {x:2,y:7},{x:3,y:7},{x:4,y:7},{x:5,y:7},{x:6,y:7},{x:7,y:7}
+            ],
+            green: [
+                {x:8,y:2},{x:8,y:3},{x:8,y:4},{x:8,y:5},{x:8,y:6},{x:8,y:7}
+            ],
+            yellow: [
+                {x:14,y:8},{x:13,y:8},{x:12,y:8},{x:11,y:8},{x:10,y:8},{x:9,y:8}
+            ],
+            blue: [
+                {x:7,y:14},{x:7,y:13},{x:7,y:12},{x:7,y:11},{x:7,y:10},{x:7,y:9}
+            ]
+        };
+        
+        // Home base positions for pieces
+        const HOME_BASES = {
+            red: [{x:1,y:1},{x:4,y:1},{x:1,y:4},{x:4,y:4}],
+            green: [{x:10,y:1},{x:13,y:1},{x:10,y:4},{x:13,y:4}],
+            yellow: [{x:10,y:10},{x:13,y:10},{x:10,y:13},{x:13,y:13}],
+            blue: [{x:1,y:10},{x:4,y:10},{x:1,y:13},{x:4,y:13}]
+        };
+        
+        // Safe positions (star positions)
+        const SAFE_POSITIONS = [0, 8, 13, 21, 26, 34, 39, 47];
+        
+        // ==================== GAME STATE ====================
+        let currentPlayer = 0; // Index in PLAYERS
+        let diceValue = 0;
+        let isRolling = false;
+        let canRoll = true;
+        let moveablePieces = [];
+        let gameOver = false;
+        
+        // Piece states: { color, id, state: 'home'|'path'|'homePath'|'finished', position: index }
+        let pieces = [];
+        
+        function initPieces() {
+            pieces = [];
+            for (const color of PLAYERS) {
+                for (let i = 0; i < 4; i++) {
+                    pieces.push({
+                        color: color,
+                        id: i,
+                        state: 'home',
+                        position: i, // index in HOME_BASES
+                        pathIndex: -1
+                    });
+                }
+            }
+        }
+        
+        // ==================== RENDERING ====================
+        const board = document.getElementById('gameBoard');
+        const CELL_SIZE = 32; // Will be calculated dynamically
+        
+        function getCellSize() {
+            return board.clientWidth / 15;
+        }
+        
+        function renderBoard() {
+            board.innerHTML = '';
+            const cellSize = getCellSize();
+            
+            // Draw home bases
+            for (const color of COLORS) {
+                const base = document.createElement('div');
+                base.className = `homeBase ${color}`;
+                const isActivePlayer = PLAYERS.includes(color);
+                
+                // Position home base
+                const pos = HOME_BASES[color][0];
+                base.style.left = (pos.x * cellSize) + 'px';
+                base.style.top = (pos.y * cellSize) + 'px';
+                base.style.width = (5 * cellSize - 4) + 'px';
+                base.style.height = (5 * cellSize - 4) + 'px';
+                
+                // Add home slots
+                for (let i = 0; i < 4; i++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'homeSlot';
+                    slot.style.width = (cellSize * 1.8) + 'px';
+                    slot.style.height = (cellSize * 1.8) + 'px';
+                    base.appendChild(slot);
+                }
+                
+                board.appendChild(base);
+            }
+            
+            // Draw path cells
+            for (let i = 0; i < OUTER_PATH.length; i++) {
+                const pos = OUTER_PATH[i];
+                const cell = document.createElement('div');
+                cell.className = 'pathCell';
+                if (SAFE_POSITIONS.includes(i)) cell.classList.add('safe');
+                
+                cell.style.left = (pos.x * cellSize + 2) + 'px';
+                cell.style.top = (pos.y * cellSize + 2) + 'px';
+                cell.style.width = (cellSize - 2) + 'px';
+                cell.style.height = (cellSize - 2) + 'px';
+                
+                board.appendChild(cell);
+            }
+            
+            // Draw home paths
+            for (const color of COLORS) {
+                const path = HOME_PATHS[color];
+                for (let i = 0; i < path.length; i++) {
+                    const pos = path[i];
+                    const cell = document.createElement('div');
+                    cell.className = `pathCell ${color}Path`;
+                    cell.style.left = (pos.x * cellSize + 2) + 'px';
+                    cell.style.top = (pos.y * cellSize + 2) + 'px';
+                    cell.style.width = (cellSize - 2) + 'px';
+                    cell.style.height = (cellSize - 2) + 'px';
+                    board.appendChild(cell);
+                }
+            }
+            
+            // Draw center home
+            const center = document.createElement('div');
+            center.className = 'centerHome';
+            center.style.width = (cellSize * 2.5) + 'px';
+            center.style.height = (cellSize * 2.5) + 'px';
+            center.innerHTML = '🏠';
+            board.appendChild(center);
+            
+            // Draw pieces
+            for (const piece of pieces) {
+                const el = document.createElement('div');
+                el.className = `piece ${piece.color}`;
+                el.id = `piece-${piece.color}-${piece.id}`;
+                el.textContent = piece.id + 1;
+                
+                let x, y;
+                if (piece.state === 'home') {
+                    const homePos = HOME_BASES[piece.color][piece.position];
+                    x = homePos.x * cellSize + cellSize * 0.6;
+                    y = homePos.y * cellSize + cellSize * 0.6;
+                } else if (piece.state === 'path') {
+                    const pathPos = OUTER_PATH[piece.pathIndex];
+                    x = pathPos.x * cellSize + cellSize * 0.1;
+                    y = pathPos.y * cellSize + cellSize * 0.1;
+                } else if (piece.state === 'homePath') {
+                    const homePos = HOME_PATHS[piece.color][piece.position];
+                    x = homePos.x * cellSize + cellSize * 0.1;
+                    y = homePos.y * cellSize + cellSize * 0.1;
+                } else if (piece.state === 'finished') {
+                    // Center
+                    x = 7 * cellSize + cellSize * 0.4;
+                    y = 7 * cellSize + cellSize * 0.4;
+                }
+                
+                el.style.left = x + 'px';
+                el.style.top = y + 'px';
+                el.style.width = (cellSize * 0.8) + 'px
